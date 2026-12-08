@@ -1,6 +1,7 @@
 (ns clograph.core
   (:require [cljfx.api :as fx]
             [clograph.compiler :as comp]
+            [clograph.storage :as storage]
             [clojure.string :as str])
   (:import [javafx.scene.control ContextMenu MenuItem]
            [javafx.scene.input MouseButton ContextMenuEvent MouseEvent])
@@ -257,6 +258,27 @@
                                :status "Cleared all wires.")
                         (update :nodes (fn [nodes]
                                          (mapv #(if (= (:type %) :output) (assoc % :result nil) %) nodes))))))
+
+    :save-graph
+    (when-let [file (storage/choose-edn-file :save)]
+      (try
+        (let [saved-file (storage/save-graph! file @*state)]
+          (swap! *state assoc :status (str "Saved graph to " (.getName saved-file))))
+        (catch Exception ex
+          (swap! *state assoc :status (str "Save failed: " (.getMessage ex))))))
+
+    :load-graph
+    (when-let [file (storage/choose-edn-file :load)]
+      (try
+        (let [data (storage/load-graph file)]
+          (swap! *state assoc
+                 :nodes (:nodes data)
+                 :edges (:edges data)
+                 :connecting nil
+                 :drag-state nil
+                 :status (str "Loaded: " (.getName file))))
+        (catch Exception ex
+          (swap! *state assoc :status (str "Load failed: " (.getMessage ex))))))
 
     :run-graph
     (try
@@ -520,6 +542,16 @@
         :on-action {:event/type :add-node :node-type :fn}}
        {:fx/type :button :text "+ Output Sink" :pref-width 170
         :on-action {:event/type :add-node :node-type :output}}
+
+       {:fx/type :separator :style {:-fx-padding "8 0 8 0"}}
+
+       {:fx/type :label :text "FILE / STORAGE" :style {:-fx-text-fill "#5C6370" :-fx-font-weight "bold" :-fx-font-size 11}}
+       {:fx/type :button :text "Save Graph (EDN)" :pref-width 170
+        :style {:-fx-background-color "#3E4451" :-fx-text-fill "#ABB2BF"}
+        :on-action {:event/type :save-graph}}
+       {:fx/type :button :text "Load Graph (EDN)" :pref-width 170
+        :style {:-fx-background-color "#3E4451" :-fx-text-fill "#ABB2BF"}
+        :on-action {:event/type :load-graph}}
 
        {:fx/type :separator :style {:-fx-padding "8 0 8 0"}}
 
